@@ -1,0 +1,13 @@
+{
+  "staged": 1000000,
+  "loaded": 994948,
+  "rejected": 5052,
+  "reasons": {
+    "unknown_key": 880,
+    "invalid_date": 797,
+    "missing_value": 1669,
+    "non_numeric": 890,
+    "negative_value": 816
+  },
+  "non_compliant": 125418
+}

@@ -1,0 +1,56 @@
+# Adds the Lab 9 services to the Lab 4 cluster (same hadoop-net network, same service names).
+# Put it next to your Lab 4 docker-compose.yml and hadoop.env, then:
+#   docker compose -f docker-compose.yml -f docker-compose.dashboard.yml up -d
+services:
+  namenode:                          # Lab 4 service: only add the helper scripts
+    volumes:
+      - ./scripts:/scripts
+  spark-master:
+    image: quay.io/jupyter/pyspark-notebook
+    command: /usr/local/spark/bin/spark-class org.apache.spark.deploy.master.Master
+    ports: ["8080:8080"]            # Spark master web UI (the only port we publish; 7077 stays inside hadoop-net)
+    mem_limit: 1g
+  spark-worker1:
+    image: quay.io/jupyter/pyspark-notebook
+    command: /usr/local/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment: [SPARK_WORKER_MEMORY=1g, SPARK_WORKER_CORES=1, SPARK_WORKER_DIR=/tmp/spark-work]
+    depends_on: [spark-master]
+    mem_limit: 1536m
+  spark-worker2:
+    image: quay.io/jupyter/pyspark-notebook
+    command: /usr/local/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
+    environment: [SPARK_WORKER_MEMORY=1g, SPARK_WORKER_CORES=1, SPARK_WORKER_DIR=/tmp/spark-work]
+    depends_on: [spark-master]
+    mem_limit: 1536m
+  jobs:                              # driver: runs generate.py, elt.py, gold.py, kpis.py, then stops
+    image: quay.io/jupyter/pyspark-notebook
+    profiles: ["jobs"]
+    working_dir: /home/jovyan/work
+    environment:
+      LAKE: hdfs://namenode:9000/bluecoast
+    volumes:
+      - ./jobs:/home/jovyan/work/jobs
+      - ./data:/home/jovyan/work/data
+    mem_limit: 1g
+  dashboard:                        # Member 2: Streamlit, two roles (Dockerfile in ./dashboard, Q3)
+    build: ./dashboard
+    container_name: dashboard
+    ports: ["8501:8501"]
+    environment:
+      LAKE: http://namenode:9870/webhdfs/v1/bluecoast   # gold tables over WebHDFS (never the million-row table)
+      NAMENODE: http://namenode:9870
+      SPARK_MASTER: http://spark-master:8080
+      LOG_DIR: /logs
+    env_file: .env                  # passwords: never in the repository
+    volumes:
+      - dashboard_logs:/logs        # access log (who logged in, when)
+    depends_on: [namenode]
+    mem_limit: 512m
+    restart: unless-stopped
+
+networks:
+  default:
+    name: hadoop-net              # one network for both compose files (Q4)
+
+volumes:
+  dashboard_logs:

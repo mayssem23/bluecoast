@@ -1,0 +1,10 @@
+{
+  "invalid_date": 797,
+  "negative_value": 816,
+  "non_numeric": 890,
+  "missing_value": 822,
+  "unknown_key": 880,
+  "truncated": 847,
+  "total_dirty": 5052,
+  "rows": 1000000
+}
